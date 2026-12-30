@@ -1,0 +1,13 @@
+rules_version = '2';
+// Replace UID_1.. with the user IDs from Firebase Authentication.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function family() {
+      return request.auth != null && request.auth.uid in ['UID_1','UID_2','UID_3','UID_4'];
+    }
+    match /shared/{doc=**} { allow read, write: if family(); }
+    match /notebooks/{uid}/{doc=**} {
+      allow read, write: if family() && request.auth.uid == uid;
+    }
+  }
+}

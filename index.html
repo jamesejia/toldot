@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toldot: The Stew</title>
+<style>
+:root{--bg:#faf6ee;--card:#fff;--ink:#2b2620;--accent:#8a3b12;--line:#e4d9c6}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1,h2{color:var(--accent);line-height:1.2}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+button{font:inherit;padding:10px 14px;margin:4px;border:1px solid var(--accent);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:#fff}
+.he{font-size:1.6em}
+input[type=range],textarea{width:100%;box-sizing:border-box;font:inherit}
+.poles{display:flex;justify-content:space-between;gap:16px;font-size:.85em}
+</style>
+</head>
+<body>
+<main>
+<h1>Toldot: The Stew</h1>
+<p>Genesis 25:29–34 · <a href="https://www.sefaria.org/Genesis.25.29-34" target="_blank" rel="noopener">read it on Sefaria</a></p>
+<p>Pick your hat. Swap whenever you like.</p>
+<div id="hats"></div>
+
+<section><h2>1. Word hunt</h2><p>Tap a word, then its meaning.</p><div id="words"></div><div id="meanings"></div><p id="wordMsg" role="status"></p></section>
+
+<section><h2>2. Whose eyes?</h2><div id="views"></div><p id="viewText"></p></section>
+
+<section><h2>3. Place your stone</h2><p>Was the trade fair? There is no right answer.</p>
+<input type="range" id="stone" min="0" max="100" value="50" aria-label="From unfair to fair">
+<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div></section>
+
+<section><h2>4. Seal a thought</h2><p>What do you think a birthright is worth? We'll ask again later.</p>
+<textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><p id="noteMsg" role="status"></p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const load=()=>{try{return JSON.parse(localStorage.getItem('toldot-stew'))||{}}catch(e){return{}}};
+const state=load();
+const save=()=>{try{localStorage.setItem('toldot-stew',JSON.stringify(state));return true}catch(e){return false}};
+const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
+function choose(box,labels,onPick,current){labels.forEach(l=>{const b=button(l,()=>{[...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));onPick(l)});b.setAttribute('aria-pressed',l===current);box.append(b)})}
+choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()},state.hat);
+
+const words=[['נָזִיד','nazid','stew'],['אָדֹם','adom','red'],['עָיֵף','ayef','exhausted'],['בְּכֹרָה','bekhorah','birthright'],['לֶחֶם','lechem','bread'],['עֲדָשִׁים','adashim','lentils']];
+let picked=null,found=0;
+words.forEach(w=>{const b=button('',()=>{picked={w,b};[...$('words').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
+ const he=document.createElement('span');he.className='he';he.lang='he';he.dir='rtl';he.textContent=w[0];b.append(he,' '+w[1]);$('words').append(b)});
+['lentils','birthright','stew','bread','red','exhausted'].forEach(m=>{const b=button(m,()=>{
+ if(!picked){$('wordMsg').textContent='Tap a Hebrew word first.';return}
+ if(picked.w[2]===m){b.disabled=picked.b.disabled=true;found++;$('wordMsg').textContent=found===words.length?'You found all six!':'Yes: '+picked.w[1]+' means '+m+'.';picked=null}
+ else $('wordMsg').textContent='Not that one. Try again.'});$('meanings').append(b)});
+
+const views={
+ Jacob:'You are cooking. Your brother asks for food, and you ask for his birthright. Why now?',
+ Esau:'You come in from the field, exhausted. "I am going to die, so what use is a birthright?" Do you mean it?',
+ Parent:'You hear about the trade afterward. Would you let it stand? What would you say to each child?',
+ Narrator:'The story ends: "Esau despised the birthright." Does that settle the question for you?'};
+choose($('views'),Object.keys(views),v=>$('viewText').textContent=views[v]);
+
+$('stone').value=state.stone??50;
+$('stone').oninput=e=>{state.stone=+e.target.value;save()};
+const sealed=()=>{if(state.note)$('noteMsg').textContent='Sealed on '+state.note.date+'.'};
+$('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.note={text,date:new Date().toLocaleDateString()};
+ if(save()){$('note').value='';sealed()}else $('noteMsg').textContent='This browser could not save it.'};
+sealed();
+</script>
+</body>
+</html>
