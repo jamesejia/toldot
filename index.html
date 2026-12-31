@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toldot: Between Tent and Field</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <main>
@@ -255,6 +255,18 @@
 <section id="review-stew" hidden></section>
 </div>
 </main>
-<script type="module" src="app.js?v=8"></script>
+<button id="fbOpen">💬 Feedback</button>
+<dialog id="fb" aria-labelledby="fbTitle">
+<button id="fbClose">Close</button>
+<div id="fbWrite"><h2 id="fbTitle">Feedback</h2>
+<p><small>About: <span id="fbWhere"></span></small></p>
+<div id="fbKinds"></div>
+<label class="field">What did you notice?<textarea id="fbText" rows="3" maxlength="2000"></textarea></label>
+<p><small>This saves where you are in the game with your note. Your family can read it.</small></p>
+<button id="fbSend">Send</button><button id="fbList">See feedback</button></div>
+<div id="fbLog" hidden><h2>Feedback so far</h2><div id="fbItems"></div><button id="fbCopy">Copy all</button><button id="fbBack">Back</button></div>
+<p id="fbMsg" role="status"></p>
+</dialog>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

@@ -285,6 +285,50 @@ function render(){
  $('note').value='';showSeal();showStoneNote();
  [...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));
  unlock();showPath();showRole();showReviews();if(location.hash)route()}
+// Feedback: a note tagged with where the player is. It waits in this browser until it reaches the family database.
+const FKEY='toldot-feedback';
+let fbPlace=null,fbKind='',fbLines=[],fbTurn=0;
+const waiting=()=>read(FKEY)||[];
+const keep=list=>{try{localStorage.setItem(FKEY,JSON.stringify(list));return true}catch(e){return false}};
+function place(){
+ const id=['pick','opening','stew'].find(v=>!$(v).hidden);
+ if(!id)return{stop:'map',where:'The path'};
+ const stop=id==='pick'?location.hash.slice(1):id,title=stops.find(s=>s.id===stop).title,hat=state.hats?.[stop];
+ const card=id==='pick'?'Choosing a hat':id==='opening'?'card '+(scene+1)+' of '+scenes.length+': '+(scenes[scene].title||'Your hat’s step')
+  :'card '+(page+1)+' of '+pages.length+': '+$(pages[page]).querySelector('h2').textContent.replace(/^.*?\d+\. /,'');
+ return{stop,where:[title,card,hat&&hat+' hat'].filter(Boolean).join(' · '),...(hat&&{hat})}}
+const mine=n=>!n.uid||n.uid===user?.uid;
+// Resolves to true when every note this player may send has been stored.
+async function sendWaiting(){
+ if(!user)return false;const uid=user.uid;
+ const sent=await Promise.all(waiting().filter(mine).map(n=>cloud.saveFeedback(uid,n).then(()=>{keep(waiting().filter(x=>x.id!==n.id));return true},()=>false)));
+ return sent.every(Boolean)}
+choose($('fbKinds'),['Confusing','Not working','I like this','Idea'],k=>{fbKind=k});
+function showLog(on){$('fbWrite').hidden=on;$('fbLog').hidden=!on}
+$('fbOpen').onclick=()=>{fbPlace=place();$('fbWhere').textContent=fbPlace.where;$('fbMsg').textContent='';showLog(false);
+ $('fbList').hidden=!!user&&state.role!=='parent';$('fb').showModal()};
+$('fbClose').onclick=()=>$('fb').close();
+$('fbBack').onclick=()=>{showLog(false);$('fbMsg').textContent=''};
+$('fbSend').onclick=async()=>{
+ const text=$('fbText').value.trim();if(!text&&!fbKind){$('fbMsg').textContent='Pick one or write a note first.';return}
+ const n={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),t:new Date().toISOString(),...fbPlace,kind:fbKind,text,
+  version:new URL(import.meta.url).searchParams.get('v')||'',screen:innerWidth+'x'+innerHeight,
+  ...(user?{uid:user.uid,name:(user.displayName||'Player').split(' ')[0],...(state.role&&{role:state.role})}:{})};
+ if(!keep([...waiting(),n])){$('fbMsg').textContent='This browser could not save it. Your note is still here to copy.';return}
+ $('fbMsg').textContent=user?'Saved on this device. Sending…':'Saved on this device. It is sent when someone signs in here.';
+ $('fbText').value='';fbKind='';press($('fbKinds'),null);
+ if(user)$('fbMsg').textContent=await sendWaiting()?'Sent. Thank you!':'Saved on this device. It is sent next time you sign in here.'};
+$('fbList').onclick=async()=>{
+ const run=++fbTurn;showLog(true);$('fbItems').replaceChildren();$('fbCopy').hidden=true;$('fbMsg').textContent='Loading…';
+ const local=waiting().filter(mine);let stored=[],missed=false;
+ if(user){const got=await Promise.all([...new Set([user.uid,...stones.map(p=>p.uid)])].map(uid=>cloud.loadFeedback(uid).catch(()=>{missed=true;return[]})));stored=got.flat()}
+ if(run!==fbTurn)return;
+ const all=[...new Map([...local,...stored].map(n=>[n.id,n])).values()].sort((a,b)=>a.t<b.t?1:-1);
+ fbLines=all.map(n=>[new Date(n.t).toLocaleString(),n.name||'Signed out',n.where,n.kind].filter(Boolean).join(' · ')+(n.text?'\n'+n.text:''));
+ $('fbItems').replaceChildren(...fbLines.map(l=>el('p',l)));$('fbCopy').hidden=!all.length;
+ $('fbMsg').textContent=missed?'Some feedback could not be loaded.':all.length?'':'No feedback yet.'};
+$('fbCopy').onclick=()=>navigator.clipboard.writeText(fbLines.join('\n\n')).then(()=>{$('fbMsg').textContent='Copied.'},()=>{$('fbMsg').textContent='Could not copy. Select the text instead.'});
+
 render();route();
 
 // Sign-in and sync. If Firebase can't load, the game still works on this device.
@@ -294,7 +338,9 @@ try{
  const app=A.initializeApp({apiKey:'AIzaSyCOa-ZIzYHkuJBey5y6PtVgW8s8l-9_rDc',authDomain:'toldot-family.firebaseapp.com',projectId:'toldot-family',appId:'1:136277762904:web:27116fdcb50da85a95fb2d'});
  const auth=B.getAuth(app),db=F.getFirestore(app);
  cloud={saveNotebook:(uid,s)=>F.setDoc(F.doc(db,'notebooks',uid),JSON.parse(JSON.stringify(s))),
-  saveStone:(uid,d)=>F.setDoc(F.doc(db,'shared',uid),d)};
+  saveStone:(uid,d)=>F.setDoc(F.doc(db,'shared',uid),d),
+  saveFeedback:(uid,n)=>F.setDoc(F.doc(db,'shared',uid,'feedback',n.id),n),
+  loadFeedback:async uid=>(await F.getDocs(F.collection(db,'shared',uid,'feedback'))).docs.map(d=>d.data())};
  $('signin').onclick=()=>B.signInWithPopup(auth,new B.GoogleAuthProvider()).catch(e=>{$('who').textContent='Sign-in did not finish ('+e.code+').'});
  $('signout').onclick=()=>B.signOut(auth);
  let blocked='';
@@ -310,7 +356,7 @@ try{
    user=u;state=snap.exists()?snap.data():local||guest||{};
    if(!snap.exists()){save();try{localStorage.removeItem(KEY)}catch(e){}}
    $('who').textContent='Signed in as '+(u.displayName||u.email)+'.';
-   share();render();
+   share();render();sendWaiting();
    stopStones=F.onSnapshot(F.collection(db,'shared'),q=>{stones=q.docs.map(d=>({uid:d.id,...d.data()}));showPath();showReviews()});
   }catch(e){
    blocked=e.code==='permission-denied'?'That Google account is not on the family list.':'Could not reach the family database. Try again.';
