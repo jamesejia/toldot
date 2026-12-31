@@ -1,0 +1,171 @@
+const $=id=>document.getElementById(id);
+const KEY='toldot-stew';
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let state=read(KEY)||{},user=null,cloud=null,stones=[],stopStones=null;
+const key=()=>user?KEY+'-'+user.uid:KEY;
+const save=()=>{let ok=true;try{localStorage.setItem(key(),JSON.stringify(state))}catch(e){ok=false}
+ share();
+ if(user)cloud.saveNotebook(user.uid,state).catch(()=>{$('who').textContent='Could not sync. Saved on this device.'});return ok};
+const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
+const press=(box,label)=>[...box.children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===label));
+function choose(box,labels,onPick){labels.forEach(l=>{const b=button(l,()=>{press(box,l);onPick(l)});b.setAttribute('aria-pressed',false);box.append(b)})}
+choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()});
+
+
+const words=[['נָזִיד','nazid','stew'],['אָדֹם','adom','red'],['עָיֵף','ayef','exhausted'],['בְּכֹרָה','bekhorah','birthright'],['לֶחֶם','lechem','bread'],['עֲדָשִׁים','adashim','lentils']];
+let picked=null;
+const done=(b,on)=>{b.classList.toggle('done',on);b.disabled=on;b.setAttribute('aria-pressed',false)};
+const matched=()=>new Set(state.wordsDone?words.map(w=>w[2]):state.matched||[]);
+words.forEach(w=>{const b=button('',()=>{picked={w,b};[...$('words').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
+ const he=document.createElement('span');he.className='he';he.lang='he';he.dir='rtl';he.textContent=w[0];b.dataset.m=w[2];b.append(he,' '+w[1]);$('words').append(b)});
+['lentils','birthright','stew','bread','red','exhausted'].forEach(m=>{const b=button(m,()=>{
+ if(!picked){$('wordMsg').textContent='Tap a Hebrew word first.';return}
+ if(picked.w[2]===m){done(picked.b,true);done(b,true);const got=matched().add(m);state.matched=[...got];
+  if(got.size===words.length)state.wordsDone=true;save();unlock();
+  $('wordMsg').textContent=state.wordsDone?'You found all six!':'Yes: '+picked.w[1]+' means '+m+'.';picked=null}
+ else $('wordMsg').textContent='Not that one. Try again.'});b.dataset.m=m;$('meanings').append(b)});
+
+const views={
+ Jacob:'You are cooking. Your brother asks for food, and you ask for his birthright. Why now?',
+ Esau:'You come in from the field, exhausted. "I am going to die, so what use is a birthright?" Do you mean it?',
+ Parent:'You hear about the trade afterward. Would you let it stand? What would you say to each child?',
+ Narrator:'The story ends: "Esau despised the birthright." Does that settle the question for you?'};
+let seen=new Set();
+function unlock(){
+ $('s2').classList.toggle('locked',!state.wordsDone);
+ const all=state.wordsDone&&seen.size===Object.keys(views).length;
+ $('s3').classList.toggle('locked',!all);$('s4').classList.toggle('locked',!all);
+ $('seenMsg').textContent=seen.size+' of 4 visited.'}
+choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);[...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));state.seen=[...seen];save();unlock()});
+
+// Family stones appear only after you place your own.
+function showFamily(){
+ const others=stones.filter(s=>user&&s.uid!==user.uid&&s.stone!==undefined);
+ $('family').textContent=!user?'':state.stone===undefined?'Place your stone to see where your family put theirs.':
+  others.length?'Family stones (0 = took advantage, 100 = chose freely): '+others.map(s=>s.name+' '+s.stone).join(', '):'No one else has placed a stone yet.'}
+$('stone').oninput=e=>{state.stone=+e.target.value};
+$('stone').onchange=e=>{state.stone=+e.target.value;save();showFamily()};
+$('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.note={text,date:new Date().toLocaleDateString()};
+ if(save()){$('note').value='';showSeal();showPath()}else $('noteMsg').textContent='This browser could not save it.'};
+
+// The spine: one path through the parsha. An episode opens when the one before it is done.
+const stops=[
+ {id:'opening',title:'The Prophecy and the Birth',ref:'25:19–28',done:()=>!!state.openDone},
+ {id:'stew',title:'The Stew',ref:'25:29–34',done:()=>!!state.note},
+ {id:'wells',title:'The Wells',ref:'26:1–33'},
+ {id:'disguise',title:'The Disguise',ref:'27'},
+ {id:'blessing',title:'The Knowing Blessing',ref:'28:1–9'},
+ {id:'ours',title:'Our Blessings',ref:'Your family writes these'}];
+const doneIds=()=>stops.filter(s=>s.done?.()).map(s=>s.id);
+const isOpen=i=>!!stops[i].done&&(i===0||stops[i-1].done()||(stops[i].id==='stew'&&(!!state.matched||!!state.wordsDone)));
+// Where someone is: the first episode they have not finished.
+const at=done=>(stops.find(s=>!done.includes(s.id))||stops.at(-1)).id;
+function showPath(){
+ $('path').replaceChildren(...stops.map((s,i)=>{
+  const li=document.createElement('li'),done=!!s.done?.();li.className=done?'done':'';
+  const b=button(s.title+(done?' ✓':''),()=>{location.hash=s.id});b.disabled=!isOpen(i);
+  const note=document.createElement('small');note.textContent=s.ref+(!s.done?' · coming soon':isOpen(i)?'':' · finish the stop above');b.append(note);li.append(b);
+  const here=stones.filter(p=>user&&p.uid!==user.uid&&at(p.done||[])===s.id).map(p=>p.name);
+  if(user&&at(doneIds())===s.id)here.unshift('You');
+  here.forEach(n=>{const c=document.createElement('span');c.className='who';c.textContent=n+' · here';li.append(c)});
+  return li}))}
+function share(){if(!user)return;const d={name:(user.displayName||'Player').split(' ')[0],done:doneIds()};
+ if(state.stone!==undefined)d.stone=state.stone;
+ cloud.saveStone(user.uid,d).catch(()=>{$('who').textContent='Could not share your progress.'})}
+function route(){
+ const id=location.hash.slice(1),i=stops.findIndex(s=>s.id===id);
+ const view=(id==='opening'||id==='stew')&&isOpen(i)?id:'map';
+ ['map','opening','stew'].forEach(v=>$(v).hidden=v!==view);
+ if(view==='opening'){scene=0;showScene()}
+ if(view==='map')showPath();
+ scrollTo(0,0)}
+addEventListener('hashchange',route);
+document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{location.hash=''});
+
+// The opening: five short scenes.
+let scene=0;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const scenes=[
+ {title:'The long wait',key:'wait',
+  text:['Isaac is forty when he marries Rebecca. They have no children. Isaac pleads with God for her, and she conceives. He is sixty when the twins are born.'],
+  ask:'How many years is it from the wedding to the birth?',options:['5','10','20'],answer:'20',yes:'Yes, twenty years.',no:'Look again at the two ages.'},
+ {title:'The struggle',key:'struggle',
+  text:['The children struggle inside her. Rebecca says, "If so, why am I like this?" and goes to seek God.'],
+  ask:'What do you think she is asking? These are our ideas, and none is the right one.',options:['Why is this so hard?','Is this what I prayed for?','What will these children become?']},
+ {title:'The prophecy',key:'prophecy',he:'וְרַב יַעֲבֹד צָעִיר',
+  text:['She is told: two nations are in your womb. Then come three Hebrew words, ve-rav ya’avod tsa’ir. Hebrew often marks who receives an action with a small word, et. It is missing here.'],
+  ask:'Read it both ways. Tap each.',options:['The older will serve the younger','The older, the younger will serve'],all:true},
+ {title:'The birth',key:'birth',
+  text:['The first comes out red, like a hairy cloak. They name him Esau. His brother follows, his hand holding Esau’s heel (akev). They name him Yaakov, Jacob.'],
+  ask:'Whose name plays on the word for heel?',options:['Esau','Yaakov'],answer:'Yaakov',yes:'Yes: akev, Yaakov.',no:'Listen to the sounds: akev…'},
+ {title:'Two paths',key:'path',
+  text:['The boys grow up. Esau becomes a skilled hunter, a man of the field. Jacob is a quiet (tam) man who stays in tents. Isaac loves Esau. Rebecca loves Jacob.'],
+  ask:'Pick a hat for today. It is a way of looking, not who you are. Swap whenever you like.',options:['Tent','Hunter']}];
+function showScene(){
+ const c=scenes[scene],box=$('scene'),picks=state.open||{};
+ $('step').textContent=(scene+1)+' of '+scenes.length;
+ box.replaceChildren(el('h2',c.title));
+ if(c.he){const h=el('p',c.he,'he');h.lang='he';h.dir='rtl';box.append(h)}
+ c.text.forEach(t=>box.append(el('p',t)));box.append(el('p',c.ask));
+ const row=el('div'),msg=el('p');msg.setAttribute('role','status');
+ const nav=el('p'),next=button(scene===scenes.length-1?'Set out':'Next',()=>{
+  if(scene<scenes.length-1){scene++;showScene();scrollTo(0,0)}else{state.openDone=true;save();location.hash=''}});
+ const chosen=()=>[].concat(picks[c.key]||[]);
+ const ready=()=>c.all?c.options.every(o=>chosen().includes(o)):c.answer?chosen().includes(c.answer):chosen().length>0;
+ const paint=()=>{[...row.children].forEach(b=>{const on=chosen().includes(b.textContent);b.classList.toggle('done',on&&(!c.answer||b.textContent===c.answer));b.setAttribute('aria-pressed',on&&!c.answer)});next.disabled=!ready()};
+ c.options.forEach(o=>row.append(button(o,()=>{
+  if(c.answer&&ready())return;
+  if(c.answer&&o!==c.answer){msg.textContent=c.no;return}
+  picks[c.key]=c.all?[...new Set([...chosen(),o])]:o;state.open=picks;
+  if(c.key==='path'){state.hat=o;press($('hats'),o)}
+  save();msg.textContent=c.answer?c.yes:'';paint()})));
+ if(scene)nav.append(button('Back',()=>{scene--;showScene()}));
+ nav.append(next);
+ const link=el('a','Read it on Sefaria');link.href='https://www.sefaria.org/Genesis.25.19-28';link.target='_blank';link.rel='noopener';
+ box.append(row,msg,nav,link);paint()}
+
+function showSeal(){const n=state.note;$('seal').textContent=n?'Sealed':'Seal it';done($('seal'),!!n);$('note').disabled=!!n;
+ $('noteMsg').textContent=n?'Sealed on '+n.date+'.':''}
+
+function render(){
+ picked=null;const got=matched();
+ document.querySelectorAll('#words button,#meanings button').forEach(b=>done(b,got.has(b.dataset.m)));
+ $('wordMsg').textContent=state.wordsDone?'You found all six!':'';
+ press($('hats'),state.hat);press($('views'),null);$('viewText').textContent='';
+ seen=new Set(state.seen||[]);$('stone').value=state.stone??50;
+ $('note').value='';showSeal();
+ [...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));
+ unlock();showFamily();showPath();if(!$('opening').hidden)showScene()}
+route();render();
+
+// Sign-in and sync. If Firebase can't load, the game still works on this device.
+try{
+ const v='https://www.gstatic.com/firebasejs/13.5.1/';
+ const [A,B,F]=await Promise.all(['app','auth','firestore'].map(n=>import(v+'firebase-'+n+'.js')));
+ const app=A.initializeApp({apiKey:'AIzaSyCOa-ZIzYHkuJBey5y6PtVgW8s8l-9_rDc',authDomain:'toldot-family.firebaseapp.com',projectId:'toldot-family',appId:'1:136277762904:web:27116fdcb50da85a95fb2d'});
+ const auth=B.getAuth(app),db=F.getFirestore(app);
+ cloud={saveNotebook:(uid,s)=>F.setDoc(F.doc(db,'notebooks',uid),JSON.parse(JSON.stringify(s))),
+  saveStone:(uid,d)=>F.setDoc(F.doc(db,'shared',uid),d)};
+ $('signin').onclick=()=>B.signInWithPopup(auth,new B.GoogleAuthProvider()).catch(e=>{$('who').textContent='Sign-in did not finish ('+e.code+').'});
+ $('signout').onclick=()=>B.signOut(auth);
+ let blocked='';
+ B.onAuthStateChanged(auth,async u=>{
+  stopStones?.();stopStones=null;stones=[];user=null;
+  $('signin').hidden=!!u;$('signout').hidden=!u;
+  if(!u){state=read(KEY)||{};$('who').textContent=blocked||'Playing on this device only.';blocked='';render();return}
+  $('who').textContent='Loading…';
+  try{
+   const snap=await F.getDoc(F.doc(db,'notebooks',u.uid));
+   if(auth.currentUser?.uid!==u.uid)return;
+   const local=read(KEY+'-'+u.uid),guest=read(KEY);
+   user=u;state=snap.exists()?snap.data():local||guest||{};
+   if(!snap.exists()){save();try{localStorage.removeItem(KEY)}catch(e){}}
+   $('who').textContent='Signed in as '+(u.displayName||u.email)+'.';
+   share();render();
+   stopStones=F.onSnapshot(F.collection(db,'shared'),q=>{stones=q.docs.map(d=>({uid:d.id,...d.data()}));showFamily();showPath()});
+  }catch(e){
+   blocked=e.code==='permission-denied'?'That Google account is not on the family list.':'Could not reach the family database. Try again.';
+   B.signOut(auth)}
+ });
+ $('signin').hidden=!!auth.currentUser;
+}catch(e){$('who').textContent='Sign-in is unavailable right now. Playing on this device only.'}
