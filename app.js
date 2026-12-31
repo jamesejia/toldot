@@ -49,6 +49,14 @@ $('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.n
  if(save()){$('note').value='';showSeal();showPath()}else $('noteMsg').textContent='This browser could not save it.'};
 
 // The spine: one path through the parsha. An episode opens when the one before it is done.
+// Simple line icons for the stops (24x24).
+const icons={
+ opening:'<path d="M8 3l1.4 3.6L13 8 9.4 9.4 8 13 6.6 9.4 3 8l3.6-1.4zM16 11l1.4 3.6L21 16l-3.6 1.4L16 21l-1.4-3.6L11 16l3.6-1.4z"/>',
+ stew:'<path d="M3 11h18c0 5-4 9-9 9s-9-4-9-9zM9 3c-2 2 2 3 0 5M14 3c-2 2 2 3 0 5"/>',
+ wells:'<path d="M5 12v8h14v-8M4 12h16M7 12V5M17 12V5M4 6l8-3 8 3M12 6v5M10 11h4v3h-4zM5 16h14"/>',
+ disguise:'<path d="M3 7c6-2 12-2 18 0 0 7-4 11-9 11S3 14 3 7zM6.500 10.500q2-1.500 4 0M13.500 10.500q2-1.500 4 0M10 15q2 1 4 0"/>',
+ blessing:'<path d="M3 13c1 5 4 8 9 8s8-3 9-8c-3 0-6 2-9 5-3-3-6-5-9-5zM12 3v5M6 6l2.500 4M18 6l-2.500 4"/>',
+ ours:'<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>'};
 const stops=[
  {id:'opening',title:'The Prophecy and the Birth',ref:'25:19–28',done:()=>!!state.openDone},
  {id:'stew',title:'The Stew',ref:'25:29–34',done:()=>!!state.note},
@@ -62,9 +70,11 @@ const isOpen=i=>!!stops[i].done&&(i===0||stops[i-1].done()||(stops[i].id==='stew
 const at=done=>(stops.find(s=>!done.includes(s.id))||stops.at(-1)).id;
 function showPath(){
  $('path').replaceChildren(...stops.map((s,i)=>{
-  const li=document.createElement('li'),done=!!s.done?.();li.className=done?'done':'';
-  const b=button(s.title+(done?' ✓':''),()=>{location.hash=s.id});b.disabled=!isOpen(i);
-  const note=document.createElement('small');note.textContent=s.ref+(!s.done?' · coming soon':isOpen(i)?'':' · finish the stop above');b.append(note);li.append(b);
+  const li=document.createElement('li'),done=!!s.done?.();li.className=done?'done':isOpen(i)?'now':'';
+  const b=document.createElement('button');b.onclick=()=>{location.hash=s.id};b.disabled=!isOpen(i);
+  const dot=el('span','','dot');dot.innerHTML='<svg viewBox="0 0 24 24">'+icons[s.id]+'</svg>';dot.setAttribute('aria-hidden','true');
+  const note=el('small',s.ref+(!s.done?' · coming soon':isOpen(i)?'':' · locked'));
+  b.append(dot,el('span',s.title,'name'),note);if(done)b.setAttribute('aria-label',s.title+', done');li.append(b);
   const here=stones.filter(p=>user&&p.uid!==user.uid&&at(p.done||[])===s.id).map(p=>p.name);
   if(user&&at(doneIds())===s.id)here.unshift('You');
   here.forEach(n=>{const c=document.createElement('span');c.className='who';c.textContent=n+' · here';li.append(c)});
@@ -86,25 +96,25 @@ document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{location.hash=''});
 let scene=0;
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const scenes=[
- {title:'The long wait',key:'wait',
+ {title:'The long wait',icon:'⏳',key:'wait',
   text:['Isaac is forty when he marries Rebecca. They have no children. Isaac pleads with God for her, and she conceives. He is sixty when the twins are born.'],
   ask:'How many years is it from the wedding to the birth?',options:['5','10','20'],answer:'20',yes:'Yes, twenty years.',no:'Look again at the two ages.'},
- {title:'The struggle',key:'struggle',
+ {title:'The struggle',icon:'🌀',key:'struggle',
   text:['The children struggle inside her. Rebecca says, "If so, why am I like this?" and goes to seek God.'],
   ask:'What do you think she is asking? These are our ideas, and none is the right one.',options:['Why is this so hard?','Is this what I prayed for?','What will these children become?']},
- {title:'The prophecy',key:'prophecy',he:'וְרַב יַעֲבֹד צָעִיר',
+ {title:'The prophecy',icon:'📜',key:'prophecy',he:'וְרַב יַעֲבֹד צָעִיר',
   text:['She is told: two nations are in your womb. Then come three Hebrew words, ve-rav ya’avod tsa’ir. Hebrew often marks who receives an action with a small word, et. It is missing here.'],
   ask:'Read it both ways. Tap each.',options:['The older will serve the younger','The older, the younger will serve'],all:true},
- {title:'The birth',key:'birth',
+ {title:'The birth',icon:'👣',key:'birth',
   text:['The first comes out red, like a hairy cloak. They name him Esau. His brother follows, his hand holding Esau’s heel (akev). They name him Yaakov, Jacob.'],
   ask:'Whose name plays on the word for heel?',options:['Esau','Yaakov'],answer:'Yaakov',yes:'Yes: akev, Yaakov.',no:'Listen to the sounds: akev…'},
- {title:'Two paths',key:'path',
+ {title:'Two paths',icon:'⛺',key:'path',
   text:['The boys grow up. Esau becomes a skilled hunter, a man of the field. Jacob is a quiet (tam) man who stays in tents. Isaac loves Esau. Rebecca loves Jacob.'],
   ask:'Pick a hat for today. It is a way of looking, not who you are. Swap whenever you like.',options:['Tent','Hunter']}];
 function showScene(){
  const c=scenes[scene],box=$('scene'),picks=state.open||{};
  $('step').textContent=(scene+1)+' of '+scenes.length;
- box.replaceChildren(el('h2',c.title));
+ box.replaceChildren(el('p',c.icon,'icon'),el('h2',c.title));
  if(c.he){const h=el('p',c.he,'he');h.lang='he';h.dir='rtl';box.append(h)}
  c.text.forEach(t=>box.append(el('p',t)));box.append(el('p',c.ask));
  const row=el('div'),msg=el('p');msg.setAttribute('role','status');
