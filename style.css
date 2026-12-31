@@ -1,6 +1,7 @@
 :root{--bg:#faf6ee;--card:#fff;--ink:#2b2620;--accent:#8a3b12;--line:#e4d9c6}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:16px}
+main{max-width:1200px;margin:auto;padding:16px}
+#account,#opening,#stew,#map>p{max-width:640px;margin-left:auto;margin-right:auto}
 h1,h2{color:var(--accent);line-height:1.2}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
 button{font:inherit;padding:10px 14px;margin:4px;border:1px solid var(--accent);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
@@ -19,7 +20,7 @@ button.done::after{content:" \2713"}
 [hidden]{display:none!important}
 .who{display:inline-block;font-size:.8em;border:1px solid var(--line);border-radius:99px;padding:0 8px;margin:4px 4px 0 0;background:var(--card)}
 button:disabled:not(.done){opacity:.5}
-.scenery{position:relative;max-width:440px;margin:auto;border-radius:18px;overflow:hidden;aspect-ratio:400/1180;box-shadow:0 2px 14px #0002}
+.scenery{position:relative;width:100%;max-width:560px;margin:auto;border-radius:18px;overflow:hidden;aspect-ratio:400/1180;box-shadow:0 2px 14px #0002}
 .land{position:absolute;inset:0;width:100%;height:100%}
 .end{position:absolute;left:10px;background:#fffc;border-radius:99px;padding:0 10px;font-size:.85em}
 #path{list-style:none;margin:0;padding:0}
@@ -45,3 +46,16 @@ button:disabled:not(.done){opacity:.5}
 #path li:nth-child(4){left:71.0%;top:61.02%}
 #path li:nth-child(5){left:27.0%;top:75.85%}
 #path li:nth-child(6){left:67.0%;top:90.25%}
+.land.wide{display:none}
+@media (min-width:900px){
+.scenery{aspect-ratio:1000/540;max-width:max(868px,calc((100vh - 250px) * 1000 / 540))}
+.land.tall{display:none}.land.wide{display:block}
+#path li{width:136px}
+#path li:nth-child(1){left:9.0%;top:38.89%}
+#path li:nth-child(2){left:25.5%;top:66.67%}
+#path li:nth-child(3){left:42.0%;top:35.19%}
+#path li:nth-child(4){left:58.5%;top:68.52%}
+#path li:nth-child(5){left:75.0%;top:38.89%}
+#path li:nth-child(6){left:91.0%;top:66.67%}
+}
+@media (min-width:900px){h1{margin:0}#map>p,#account{margin-top:4px;margin-bottom:4px}}
