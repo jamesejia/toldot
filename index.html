@@ -25,6 +25,7 @@ input[type=range],textarea{width:100%;box-sizing:border-box;font:inherit}
 <main>
 <h1>Toldot: The Stew</h1>
 <p>Genesis 25:29–34 · <a href="https://www.sefaria.org/Genesis.25.29-34" target="_blank" rel="noopener">read it on Sefaria</a></p>
+<p id="account"><button id="signin" hidden>Sign in with Google</button><button id="signout" hidden>Sign out</button> <span id="who" role="status">Playing on this device only.</span></p>
 <p>Pick your hat. Swap whenever you like.</p>
 <div id="hats"></div>
 
@@ -36,22 +37,27 @@ input[type=range],textarea{width:100%;box-sizing:border-box;font:inherit}
 
 <section id="s3" class="locked"><h2>3. Place your stone</h2><p class="lock">Visit all four views to unlock.</p><p>Was the trade fair? There is no right answer.</p>
 <input type="range" id="stone" min="0" max="100" value="50" aria-label="From unfair to fair">
-<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div></section>
+<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p id="family"></p></section>
 
 <section id="s4" class="locked"><h2>4. Seal a thought</h2><p class="lock">Visit all four views to unlock.</p>
 <p>In Torah law, a firstborn son receives a double share of his father's estate (<a href="https://www.sefaria.org/Deuteronomy.21.17" target="_blank" rel="noopener">Deuteronomy 21:17</a>). Today many families divide things equally among all their children. Yet Genesis often lets a younger child carry the story forward.</p>
 <p><strong>What if nobody can say who came first?</strong> Jewish law generally gives no double share when it was never known which son is the firstborn (<a href="https://www.sefaria.org/Bava_Batra.127a" target="_blank" rel="noopener">Bava Batra 127a</a>). And "first" can be a puzzle: <a href="https://www.sefaria.org/Rashi_on_Genesis.25.26" target="_blank" rel="noopener">Rashi</a> cites a midrash that Jacob was conceived first, though Esau was born first.</p>
 <p>Should being first earn anything? What is fair when children share a beginning?</p>
+<p><small>Other players can't see your note. Whoever runs the family database can.</small></p>
 <textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><p id="noteMsg" role="status"></p></section>
 </main>
-<script>
+<script type="module">
 const $=id=>document.getElementById(id);
-const load=()=>{try{return JSON.parse(localStorage.getItem('toldot-stew'))||{}}catch(e){return{}}};
-const state=load();
-const save=()=>{try{localStorage.setItem('toldot-stew',JSON.stringify(state));return true}catch(e){return false}};
+const KEY='toldot-stew';
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let state=read(KEY)||{},user=null,cloud=null,stones=[],stopStones=null;
+const key=()=>user?KEY+'-'+user.uid:KEY;
+const save=()=>{let ok=true;try{localStorage.setItem(key(),JSON.stringify(state))}catch(e){ok=false}
+ if(user)cloud.saveNotebook(user.uid,state).catch(()=>{$('who').textContent='Could not sync. Saved on this device.'});return ok};
 const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
-function choose(box,labels,onPick,current){labels.forEach(l=>{const b=button(l,()=>{[...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));onPick(l)});b.setAttribute('aria-pressed',l===current);box.append(b)})}
-choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()},state.hat);
+const press=(box,label)=>[...box.children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===label));
+function choose(box,labels,onPick){labels.forEach(l=>{const b=button(l,()=>{press(box,l);onPick(l)});b.setAttribute('aria-pressed',false);box.append(b)})}
+choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()});
 
 const words=[['נָזִיד','nazid','stew'],['אָדֹם','adom','red'],['עָיֵף','ayef','exhausted'],['בְּכֹרָה','bekhorah','birthright'],['לֶחֶם','lechem','bread'],['עֲדָשִׁים','adashim','lentils']];
 let picked=null,found=0;
@@ -68,22 +74,66 @@ const views={
  Esau:'You come in from the field, exhausted. "I am going to die, so what use is a birthright?" Do you mean it?',
  Parent:'You hear about the trade afterward. Would you let it stand? What would you say to each child?',
  Narrator:'The story ends: "Esau despised the birthright." Does that settle the question for you?'};
-const seen=new Set(state.seen||[]);
+let seen=new Set();
 function unlock(){
  $('s2').classList.toggle('locked',!state.wordsDone);
  const all=state.wordsDone&&seen.size===Object.keys(views).length;
  $('s3').classList.toggle('locked',!all);$('s4').classList.toggle('locked',!all);
  $('seenMsg').textContent=seen.size+' of 4 visited.'}
 choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);state.seen=[...seen];save();unlock()});
-if(state.wordsDone){found=words.length;document.querySelectorAll('#words button,#meanings button').forEach(b=>b.disabled=true);$('wordMsg').textContent='You found all six!'}
-unlock();
 
-$('stone').value=state.stone??50;
-$('stone').oninput=e=>{state.stone=+e.target.value;save()};
-const sealed=()=>{if(state.note)$('noteMsg').textContent='Sealed on '+state.note.date+'.'};
+// Family stones appear only after you place your own.
+function showFamily(){
+ const others=stones.filter(s=>user&&s.uid!==user.uid);
+ $('family').textContent=!user?'':state.stone===undefined?'Place your stone to see where your family put theirs.':
+  others.length?'Family stones (0 = took advantage, 100 = chose freely): '+others.map(s=>s.name+' '+s.stone).join(', '):'No one else has placed a stone yet.'}
+const shareStone=()=>{if(user&&state.stone!==undefined)cloud.saveStone(user.uid,{name:(user.displayName||'Player').split(' ')[0],stone:state.stone}).catch(()=>{$('who').textContent='Could not share your stone.'})};
+$('stone').oninput=e=>{state.stone=+e.target.value};
+$('stone').onchange=e=>{state.stone=+e.target.value;save();shareStone();showFamily()};
 $('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.note={text,date:new Date().toLocaleDateString()};
- if(save()){$('note').value='';sealed()}else $('noteMsg').textContent='This browser could not save it.'};
-sealed();
+ if(save()){$('note').value='';$('noteMsg').textContent='Sealed on '+state.note.date+'.'}else $('noteMsg').textContent='This browser could not save it.'};
+
+function render(){
+ picked=null;found=state.wordsDone?words.length:0;
+ document.querySelectorAll('#words button,#meanings button').forEach(b=>{b.disabled=!!state.wordsDone;b.setAttribute('aria-pressed',false)});
+ $('wordMsg').textContent=state.wordsDone?'You found all six!':'';
+ press($('hats'),state.hat);press($('views'),null);$('viewText').textContent='';
+ seen=new Set(state.seen||[]);$('stone').value=state.stone??50;
+ $('note').value='';$('noteMsg').textContent=state.note?'Sealed on '+state.note.date+'.':'';
+ unlock();showFamily()}
+render();
+
+// Sign-in and sync. If Firebase can't load, the game still works on this device.
+try{
+ const v='https://www.gstatic.com/firebasejs/13.5.1/';
+ const [A,B,F]=await Promise.all(['app','auth','firestore'].map(n=>import(v+'firebase-'+n+'.js')));
+ const app=A.initializeApp({apiKey:'AIzaSyCOa-ZIzYHkuJBey5y6PtVgW8s8l-9_rDc',authDomain:'toldot-family.firebaseapp.com',projectId:'toldot-family',appId:'1:136277762904:web:27116fdcb50da85a95fb2d'});
+ const auth=B.getAuth(app),db=F.getFirestore(app);
+ cloud={saveNotebook:(uid,s)=>F.setDoc(F.doc(db,'notebooks',uid),JSON.parse(JSON.stringify(s))),
+  saveStone:(uid,d)=>F.setDoc(F.doc(db,'shared',uid),d)};
+ $('signin').onclick=()=>B.signInWithPopup(auth,new B.GoogleAuthProvider()).catch(e=>{$('who').textContent='Sign-in did not finish ('+e.code+').'});
+ $('signout').onclick=()=>B.signOut(auth);
+ let blocked='';
+ B.onAuthStateChanged(auth,async u=>{
+  stopStones?.();stopStones=null;stones=[];user=null;
+  $('signin').hidden=!!u;$('signout').hidden=!u;
+  if(!u){state=read(KEY)||{};$('who').textContent=blocked||'Playing on this device only.';blocked='';render();return}
+  $('who').textContent='Loading…';
+  try{
+   const snap=await F.getDoc(F.doc(db,'notebooks',u.uid));
+   if(auth.currentUser?.uid!==u.uid)return;
+   const local=read(KEY+'-'+u.uid),guest=read(KEY);
+   user=u;state=snap.exists()?snap.data():local||guest||{};
+   if(!snap.exists()){save();try{localStorage.removeItem(KEY)}catch(e){}}
+   $('who').textContent='Signed in as '+(u.displayName||u.email)+'.';
+   shareStone();render();
+   stopStones=F.onSnapshot(F.collection(db,'shared'),q=>{stones=q.docs.map(d=>({uid:d.id,...d.data()}));showFamily()});
+  }catch(e){
+   blocked=e.code==='permission-denied'?'That Google account is not on the family list.':'Could not reach the family database. Try again.';
+   B.signOut(auth)}
+ });
+ $('signin').hidden=!!auth.currentUser;
+}catch(e){$('who').textContent='Sign-in is unavailable right now. Playing on this device only.'}
 </script>
 </body>
 </html>

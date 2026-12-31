@@ -1,9 +1,11 @@
 rules_version = '2';
-// Replace UID_1.. with the user IDs from Firebase Authentication.
+// Real addresses are entered only in the Firebase console, never here.
 service cloud.firestore {
   match /databases/{database}/documents {
     function family() {
-      return request.auth != null && request.auth.uid in ['UID_1','UID_2','UID_3','UID_4'];
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['PLAYER_1@example.com','PLAYER_2@example.com'];
     }
     match /shared/{doc=**} { allow read, write: if family(); }
     match /notebooks/{uid}/{doc=**} {
