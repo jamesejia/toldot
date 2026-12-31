@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toldot: Between Tent and Field</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main>
@@ -231,28 +231,30 @@
 <p><button class="back">← The path</button></p>
 <h2>The Stew</h2>
 <p>Genesis 25:29–34 · <a href="https://www.sefaria.org/Genesis.25.29-34" target="_blank" rel="noopener">read it on Sefaria</a></p>
-<section><h2>🔤 1. Word hunt</h2><p>Tap a word, then its meaning.</p><div id="words"></div><div id="meanings"></div><p id="wordMsg" role="status"></p></section>
+<p id="stewStep"></p>
+<section id="s1"><h2>🔤 1. Word hunt</h2><p>Tap a word, then its meaning.</p><div id="words"></div><div id="meanings"></div><p id="wordMsg" role="status"></p></section>
 
-<section id="s2" class="locked"><h2>👀 2. Whose eyes?</h2><p class="lock">Match all six words to unlock.</p>
-<p>Esau comes in from the field, exhausted, while Jacob is cooking. He asks for some of the red stew. Jacob asks for his birthright in exchange. Esau swears it over, eats bread and lentil stew, and leaves.</p>
+<section id="s2" hidden><h2>👀 2. Whose eyes?</h2>
+<p>Esau comes in from the field, exhausted, while Jacob is cooking. Esau asks for some of the red stew (<span class="gl" lang="he" dir="rtl" tabindex="0" data-tip="ha'adom · the red">הָאָדֹם</span>). Jacob asks for Esau's birthright in exchange. Esau swears it over, eats bread and lentil stew, and leaves.</p>
 <p>Try all four views. <span id="seenMsg" role="status"></span></p><div id="views"></div><p id="viewText"></p></section>
 
-<section id="hatstep" class="locked"><h2>🎩 3. Your hat's step</h2><p class="lock">Visit all four views to unlock.</p><div id="task"></div></section>
+<section id="hatstep" hidden><h2>🎩 3. Your hat's step</h2><div id="task"></div></section>
 
-<section id="s3" class="locked"><h2>🪨 4. Place your stone</h2><p class="lock">Finish your hat's step to unlock.</p><p>Was the trade fair? There is no right answer.</p>
+<section id="s3" hidden><h2>🪨 4. Place your stone</h2><p>Was the trade fair? There is no right answer.</p>
 <input type="range" id="stone" min="0" max="100" value="50" aria-label="From unfair to fair">
-<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p>Family answers appear under Review and compare, after you give yours.</p></section>
+<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p>Drag or tap to place your stone.</p><div id="stoneNote"></div><p>Family answers appear on the last card, under Review and compare.</p></section>
 
-<section id="s4" class="locked"><h2>✉️ 5. Seal a thought</h2><p class="lock">Finish your hat's step to unlock.</p>
+<section id="s4" hidden><h2>✉️ 5. Seal a thought</h2>
 <p>In Torah law, a firstborn son receives a double share of his father's estate (<a href="https://www.sefaria.org/Deuteronomy.21.17" target="_blank" rel="noopener">Deuteronomy 21:17</a>). Today many families divide things equally among all their children. Yet Genesis often lets a younger child carry the story forward.</p>
 <p><strong>What if nobody can say who came first?</strong> Jewish law generally gives no double share when it was never known which son is the firstborn (<a href="https://www.sefaria.org/Bava_Batra.127a" target="_blank" rel="noopener">Bava Batra 127a</a>). And "first" can be a puzzle: <a href="https://www.sefaria.org/Rashi_on_Genesis.25.26" target="_blank" rel="noopener">Rashi</a> cites a midrash that Jacob was conceived first, though Esau was born first.</p>
 <p>Should being first earn anything? What is fair when children share a beginning?</p>
 <p><small>Other players can't see your note. Whoever runs the family database can.</small></p>
 <textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><button id="editNote" hidden>Change my note</button><p id="noteMsg" role="status"></p></section>
 
+<p id="stewNav"></p>
 <section id="review-stew" hidden></section>
 </div>
 </main>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
