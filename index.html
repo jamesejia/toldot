@@ -14,6 +14,10 @@ button{font:inherit;padding:10px 14px;margin:4px;border:1px solid var(--accent);
 button[aria-pressed=true]{background:var(--accent);color:#fff}
 .he{font-size:1.6em}
 input[type=range],textarea{width:100%;box-sizing:border-box;font:inherit}
+button.done,button.done[aria-pressed=true]{background:#2f6b3a;border-color:#2f6b3a;color:#fff;cursor:default}
+button.done::after{content:" \2713"}
+#views button.done{cursor:pointer}
+#views button.done[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
 .locked>:not(h2):not(.lock){display:none}
 .locked h2{opacity:.5}
 .lock{display:none}
@@ -60,14 +64,17 @@ function choose(box,labels,onPick){labels.forEach(l=>{const b=button(l,()=>{pres
 choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()});
 
 const words=[['נָזִיד','nazid','stew'],['אָדֹם','adom','red'],['עָיֵף','ayef','exhausted'],['בְּכֹרָה','bekhorah','birthright'],['לֶחֶם','lechem','bread'],['עֲדָשִׁים','adashim','lentils']];
-let picked=null,found=0;
+let picked=null;
+const done=(b,on)=>{b.classList.toggle('done',on);b.disabled=on;b.setAttribute('aria-pressed',false)};
+const matched=()=>new Set(state.wordsDone?words.map(w=>w[2]):state.matched||[]);
 words.forEach(w=>{const b=button('',()=>{picked={w,b};[...$('words').children].forEach(c=>c.setAttribute('aria-pressed',c===b))});
- const he=document.createElement('span');he.className='he';he.lang='he';he.dir='rtl';he.textContent=w[0];b.append(he,' '+w[1]);$('words').append(b)});
+ const he=document.createElement('span');he.className='he';he.lang='he';he.dir='rtl';he.textContent=w[0];b.dataset.m=w[2];b.append(he,' '+w[1]);$('words').append(b)});
 ['lentils','birthright','stew','bread','red','exhausted'].forEach(m=>{const b=button(m,()=>{
  if(!picked){$('wordMsg').textContent='Tap a Hebrew word first.';return}
- if(picked.w[2]===m){b.disabled=picked.b.disabled=true;found++;if(found===words.length){state.wordsDone=true;save();unlock()}
-  $('wordMsg').textContent=found===words.length?'You found all six!':'Yes: '+picked.w[1]+' means '+m+'.';picked=null}
- else $('wordMsg').textContent='Not that one. Try again.'});$('meanings').append(b)});
+ if(picked.w[2]===m){done(picked.b,true);done(b,true);const got=matched().add(m);state.matched=[...got];
+  if(got.size===words.length)state.wordsDone=true;save();unlock();
+  $('wordMsg').textContent=state.wordsDone?'You found all six!':'Yes: '+picked.w[1]+' means '+m+'.';picked=null}
+ else $('wordMsg').textContent='Not that one. Try again.'});b.dataset.m=m;$('meanings').append(b)});
 
 const views={
  Jacob:'You are cooking. Your brother asks for food, and you ask for his birthright. Why now?',
@@ -80,7 +87,7 @@ function unlock(){
  const all=state.wordsDone&&seen.size===Object.keys(views).length;
  $('s3').classList.toggle('locked',!all);$('s4').classList.toggle('locked',!all);
  $('seenMsg').textContent=seen.size+' of 4 visited.'}
-choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);state.seen=[...seen];save();unlock()});
+choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);[...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));state.seen=[...seen];save();unlock()});
 
 // Family stones appear only after you place your own.
 function showFamily(){
@@ -91,15 +98,19 @@ const shareStone=()=>{if(user&&state.stone!==undefined)cloud.saveStone(user.uid,
 $('stone').oninput=e=>{state.stone=+e.target.value};
 $('stone').onchange=e=>{state.stone=+e.target.value;save();shareStone();showFamily()};
 $('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.note={text,date:new Date().toLocaleDateString()};
- if(save()){$('note').value='';$('noteMsg').textContent='Sealed on '+state.note.date+'.'}else $('noteMsg').textContent='This browser could not save it.'};
+ if(save()){$('note').value='';showSeal()}else $('noteMsg').textContent='This browser could not save it.'};
+
+function showSeal(){const n=state.note;$('seal').textContent=n?'Sealed':'Seal it';done($('seal'),!!n);$('note').disabled=!!n;
+ $('noteMsg').textContent=n?'Sealed on '+n.date+'.':''}
 
 function render(){
- picked=null;found=state.wordsDone?words.length:0;
- document.querySelectorAll('#words button,#meanings button').forEach(b=>{b.disabled=!!state.wordsDone;b.setAttribute('aria-pressed',false)});
+ picked=null;const got=matched();
+ document.querySelectorAll('#words button,#meanings button').forEach(b=>done(b,got.has(b.dataset.m)));
  $('wordMsg').textContent=state.wordsDone?'You found all six!':'';
  press($('hats'),state.hat);press($('views'),null);$('viewText').textContent='';
  seen=new Set(state.seen||[]);$('stone').value=state.stone??50;
- $('note').value='';$('noteMsg').textContent=state.note?'Sealed on '+state.note.date+'.':'';
+ $('note').value='';showSeal();
+ [...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));
  unlock();showFamily()}
 render();
 
