@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toldot: Between Tent and Field</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main>
@@ -12,6 +12,7 @@
 <p id="account"><button id="signin" hidden>Sign in with Google</button><button id="signout" hidden>Sign out</button> <span id="who" role="status">Playing on this device only.</span></p>
 
 <div id="map">
+<p id="role" hidden>I am: <span id="roles"></span></p>
 <p>Between Tent and Field: one family, one path through the story. <small>(This journey is our own framing, not a traditional reading.)</small></p>
 <div class="scenery">
 <svg class="land tall" viewBox="0 0 400 1180" aria-hidden="true">
@@ -223,6 +224,7 @@
 <div id="opening" hidden>
 <p><button class="back">← The path</button> <span id="step"></span></p>
 <section id="scene"></section>
+<section id="review-opening" hidden></section>
 </div>
 
 <div id="stew" hidden>
@@ -239,16 +241,18 @@
 
 <section id="s3" class="locked"><h2>🪨 4. Place your stone</h2><p class="lock">Finish your hat's step to unlock.</p><p>Was the trade fair? There is no right answer.</p>
 <input type="range" id="stone" min="0" max="100" value="50" aria-label="From unfair to fair">
-<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p id="family"></p></section>
+<div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p>Family answers appear under Review and compare, after you give yours.</p></section>
 
 <section id="s4" class="locked"><h2>✉️ 5. Seal a thought</h2><p class="lock">Finish your hat's step to unlock.</p>
 <p>In Torah law, a firstborn son receives a double share of his father's estate (<a href="https://www.sefaria.org/Deuteronomy.21.17" target="_blank" rel="noopener">Deuteronomy 21:17</a>). Today many families divide things equally among all their children. Yet Genesis often lets a younger child carry the story forward.</p>
 <p><strong>What if nobody can say who came first?</strong> Jewish law generally gives no double share when it was never known which son is the firstborn (<a href="https://www.sefaria.org/Bava_Batra.127a" target="_blank" rel="noopener">Bava Batra 127a</a>). And "first" can be a puzzle: <a href="https://www.sefaria.org/Rashi_on_Genesis.25.26" target="_blank" rel="noopener">Rashi</a> cites a midrash that Jacob was conceived first, though Esau was born first.</p>
 <p>Should being first earn anything? What is fair when children share a beginning?</p>
 <p><small>Other players can't see your note. Whoever runs the family database can.</small></p>
-<textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><p id="noteMsg" role="status"></p></section>
+<textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><button id="editNote" hidden>Change my note</button><p id="noteMsg" role="status"></p></section>
+
+<section id="review-stew" hidden></section>
 </div>
 </main>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

@@ -62,3 +62,4 @@ button:disabled:not(.done){opacity:.5}
 @media (min-width:900px){h1{margin:0}#map>p,#account{margin-top:4px;margin-bottom:4px}}
 #pick,#opening,#stew{max-width:640px;margin-left:auto;margin-right:auto}
 #task h2{font-size:1.1em}
+section h3{font-size:1em;margin:14px 0 2px}section h3+p{margin:2px 0}.group{margin:2px 0 2px 12px}

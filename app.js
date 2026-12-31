@@ -34,20 +34,17 @@ function unlock(){
  $('s2').classList.toggle('locked',!state.wordsDone);
  const all=state.wordsDone&&seen.size===Object.keys(views).length;
  $('hatstep').classList.toggle('locked',!all);
- const tried=!!state.worn?.stew?.length||state.stone!==undefined||!!state.note;
+ const tried=taskReady('stew')||state.stone!==undefined||!!state.note;
  $('s3').classList.toggle('locked',!(all&&tried));$('s4').classList.toggle('locked',!(all&&tried));
  $('seenMsg').textContent=seen.size+' of 4 visited.'}
 choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);[...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));state.seen=[...seen];save();unlock()});
 
-// Family stones appear only after you place your own.
-function showFamily(){
- const others=stones.filter(s=>user&&s.uid!==user.uid&&s.stone!==undefined);
- $('family').textContent=!user?'':state.stone===undefined?'Place your stone to see where your family put theirs.':
-  others.length?'Family stones (0 = took advantage, 100 = chose freely): '+others.map(s=>s.name+' '+s.stone).join(', '):'No one else has placed a stone yet.'}
 $('stone').oninput=e=>{state.stone=+e.target.value};
-$('stone').onchange=e=>{state.stone=+e.target.value;save();showFamily()};
-$('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;state.note={text,date:new Date().toLocaleDateString()};
- if(save()){$('note').value='';showSeal();showPath()}else $('noteMsg').textContent='This browser could not save it.'};
+$('editNote').onclick=()=>{$('note').disabled=false;$('note').value=state.note.text;done($('seal'),false);$('seal').textContent='Seal it';$('editNote').hidden=true;$('note').focus()};
+$('stone').onchange=e=>{const v=+e.target.value;if(state.kept!==undefined&&state.kept!==v)remember('stone',state.kept);state.stone=state.kept=v;save();showReview('stew')};
+$('seal').onclick=()=>{const text=$('note').value.trim();if(!text)return;if(state.note&&state.note.text!==text)remember('note',state.note.text+' ('+state.note.date+')');
+ state.note={text,date:new Date().toLocaleDateString()};complete('stew');
+ if(save()){$('note').value='';showSeal();showPath();showReview('stew')}else $('noteMsg').textContent='This browser could not save it.'};
 
 // The spine: one path through the parsha. An episode opens when the one before it is done.
 // Simple line icons for the stops (24x24).
@@ -59,8 +56,8 @@ const icons={
  blessing:'<path d="M3 13c1 5 4 8 9 8s8-3 9-8c-3 0-6 2-9 5-3-3-6-5-9-5zM12 3v5M6 6l2.500 4M18 6l-2.500 4"/>',
  ours:'<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>'};
 const stops=[
- {id:'opening',title:'The Prophecy and the Birth',ref:'25:19–28',done:()=>!!state.openDone},
- {id:'stew',title:'The Stew',ref:'25:29–34',done:()=>!!state.note},
+ {id:'opening',title:'The Prophecy and the Birth',ref:'25:19–28',done:()=>!!(state.completed?.opening||state.openDone)},
+ {id:'stew',title:'The Stew',ref:'25:29–34',done:()=>!!(state.completed?.stew||state.note)},
  {id:'wells',title:'The Wells',ref:'26:1–33'},
  {id:'disguise',title:'The Disguise',ref:'27'},
  {id:'blessing',title:'The Knowing Blessing',ref:'28:1–9'},
@@ -82,7 +79,8 @@ function showPath(){
   here.forEach(n=>{const c=document.createElement('span');c.className='who';c.textContent=n+' · here';li.append(c)});
   return li}))}
 function share(){if(!user)return;const d={name:(user.displayName||'Player').split(' ')[0],done:doneIds()};
- if(state.stone!==undefined)d.stone=state.stone;
+ if(state.role)d.role=state.role;
+ d.answers={};Object.values(questions).flat().forEach(q=>{const v=q.get();if(q.share&&v!==undefined)d.answers[q.k]=v});
  cloud.saveStone(user.uid,d).catch(()=>{$('who').textContent='Could not share your progress.'})}
 function route(){
  const id=location.hash.slice(1),i=stops.findIndex(s=>s.id===id);
@@ -90,14 +88,58 @@ function route(){
  const view=!stop?'map':state.hats?.[stop]?stop:'pick';
  ['map','pick','opening','stew'].forEach(v=>$(v).hidden=v!==view);
  if(view==='pick')$('pickTitle').textContent=stops[i].title;
- if(view==='opening'){scene=0;showScene()}
- if(view==='stew')showTask();
+ if(view==='opening'){scene=0;showScene();showReview('opening')}
+ if(view==='stew'){showTask();showReview('stew')}
  if(view==='map')showPath();
  scrollTo(0,0)}
 function wear(hat){const id=location.hash.slice(1);state.hats={...state.hats,[id]:hat};save();route()}
 $('wearDweller').onclick=()=>wear('Dweller');$('wearHunter').onclick=()=>wear('Hunter');
 addEventListener('hashchange',route);
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{location.hash=''});
+
+// Review, change and compare. Old answers are kept; notes are never shared.
+const remember=(k,v)=>{state.history=[...(state.history||[]),{k,v,t:new Date().toLocaleDateString()}].slice(-200)};
+const complete=id=>{state.completed={...state.completed,[id]:true}};
+function taskReady(id){const hat=state.hats?.[id];if(!hat)return false;const got=state.task?.[id]?.[hat]||{};
+ return tasks[id][hat].qs.every((q,i)=>{const c=[].concat(got[i]??[]);return q.all?q.options.every(o=>c.includes(o)):q.answer?c.includes(q.answer):c.length>0})}
+const answer=(k,label,get,share=true)=>({k,label,get,share});
+const step=(id,hat,i,label)=>answer(id+'.'+hat+'.'+i,label,()=>state.task?.[id]?.[hat]?.[i]);
+const questions={
+ opening:[answer('struggle','What do you think Rebecca is asking?',()=>state.open?.struggle)],
+ stew:[answer('stone','Was the trade fair? (0 = Jacob took advantage, 100 = Esau chose freely)',()=>state.stone),
+  step('stew','Hunter',0,'Hunter: what do you do?'),step('stew','Hunter',1,'Hunter: after eating and resting?'),
+  step('stew','Dweller',2,'Dweller: does the mourner’s meal change the scene?'),
+  answer('note','Your sealed note (only you)',()=>state.note?.text,false)]};
+const groups=[['twin','B’nei mitzvah'],['parent','Parents'],['guest','Mishpacha and Haverim'],[undefined,'Others']];
+let armed='';
+function showReview(id){
+ const box=$('review-'+id),started=questions[id].some(q=>q.get()!==undefined||(state.history||[]).some(x=>x.k===q.k))||stops.find(s=>s.id===id).done()||(id==='stew'&&!!state.matched);
+ box.hidden=!started;if(!started)return;
+ box.replaceChildren(el('h2','Review and compare'),el('p','To change an answer, make a new choice above. Earlier answers are kept.'));
+ questions[id].forEach(q=>{
+  const mine=q.get(),past=(state.history||[]).filter(x=>x.k===q.k);
+  if(mine===undefined&&!past.length)return;
+  box.append(el('h3',q.label),el('p','You: '+(mine===undefined?'not answered yet':mine)));
+  if(past.length)box.append(el('small','Earlier: '+past.map(x=>x.v+(q.k==='note'?'':' ('+x.t+')')).join('; ')));
+  if(!user||!q.share||mine===undefined)return;
+  groups.forEach(([role,title])=>{
+   const said=stones.filter(p=>p.uid!==user.uid&&p.role===role).map(p=>[p.name,p.answers?.[q.k]??(q.k==='stone'?p.stone:undefined)]).filter(x=>x[1]!==undefined);
+   if(said.length)box.append(el('p',title+': '+said.map(x=>x.join(' – ')).join(', '),'group'))})});
+ const again=button(armed===id?'Tap again to start this stop over':'Start over',()=>{
+  if(armed!==id){armed=id;showReview(id);return}
+  armed='';startOver(id)});
+ box.append(el('p'),again)}
+const showReviews=()=>Object.keys(questions).forEach(showReview);
+function startOver(id){
+ if(stops.find(s=>s.id===id).done())complete(id);
+ questions[id].forEach(q=>{const v=q.get();if(v!==undefined)remember(q.k,q.k==='note'?v+' ('+state.note.date+')':v)});
+ if(id==='opening'){delete state.open;delete state.openDone}
+ else ['matched','wordsDone','seen','stone','kept','note'].forEach(k=>delete state[k]);
+ if(state.task)delete state.task[id];
+ if(state.hats)delete state.hats[id];
+ save();render()}
+function showRole(){$('role').hidden=!user;press($('roles'),{twin:'B’nei mitzvah',parent:'Parent'}[state.role])}
+choose($('roles'),['B’nei mitzvah','Parent'],l=>{state.role=l==='Parent'?'parent':'twin';save();showReviews()});
 
 // The hat step: the one part of a stop that differs for Dweller and Hunter.
 const tasks={
@@ -133,10 +175,11 @@ function renderTask(box,id,onChange){
   q.options.forEach(o=>{const b=button(o,()=>{
     if(q.answer&&answered(q,i))return;
     if(q.answer&&o!==q.answer){msg.textContent='Not that one. Look again.';return}
+    if(!q.answer&&!q.all&&got[i]!==undefined&&got[i]!==o)remember(id+'.'+hat+'.'+i,got[i]);
     got[i]=q.all?[...new Set([...chosen(i),o])]:o;
     state.task={...state.task,[id]:{...state.task?.[id],[hat]:got}};
     if(t.qs.every(answered)){const worn=new Set(state.worn?.[id]||[]);worn.add(hat);state.worn={...state.worn,[id]:[...worn]}}
-    save();renderTask(box,id,onChange);onChange()});
+    save();renderTask(box,id,onChange);onChange();showReview(id)});
    const on=chosen(i).includes(o);b.classList.toggle('done',on&&(!q.answer||o===q.answer));b.setAttribute('aria-pressed',on&&!q.answer);row.append(b)});
   box.append(el('p',q.q),row,msg)});
  if(ready){box.append(el('p','Now tell the others what you found, before anyone places a stone.'));
@@ -168,10 +211,10 @@ function showScene(){
  const c=scenes[scene],box=$('scene'),picks=state.open||{};
  $('step').textContent=(scene+1)+' of '+scenes.length+' · '+state.hats?.opening+' hat';
  const nav=el('p'),next=button(scene===scenes.length-1?'Set out':'Next',()=>{
-  if(scene<scenes.length-1){scene++;showScene();scrollTo(0,0)}else{state.openDone=true;save();location.hash=''}});
+  if(scene<scenes.length-1){scene++;showScene();scrollTo(0,0)}else{state.openDone=true;complete('opening');save();location.hash=''}});
  const back=()=>{if(scene)nav.append(button('Back',()=>{scene--;showScene()}));nav.append(next)};
  if(c.task){const part=el('div');box.replaceChildren(part,nav);
-  const check=()=>{next.disabled=!state.worn?.opening?.includes(state.hats.opening);$('step').textContent=scenes.length+' of '+scenes.length+' · '+state.hats.opening+' hat'};
+  const check=()=>{next.disabled=!taskReady('opening');$('step').textContent=scenes.length+' of '+scenes.length+' · '+state.hats.opening+' hat'};
   renderTask(part,'opening',check);check();back();return}
  box.replaceChildren(el('p',c.icon,'icon'),el('h2',c.title));
  if(c.he){const h=el('p',c.he,'he');h.lang='he';h.dir='rtl';box.append(h)}
@@ -183,13 +226,14 @@ function showScene(){
  (c.options||[]).forEach(o=>row.append(button(o,()=>{
   if(c.answer&&ready())return;
   if(c.answer&&o!==c.answer){msg.textContent=c.no;return}
+  if(!c.answer&&!c.all&&picks[c.key]!==undefined&&picks[c.key]!==o)remember(c.key,picks[c.key]);
   picks[c.key]=c.all?[...new Set([...chosen(),o])]:o;state.open=picks;
-  save();msg.textContent=c.answer?c.yes:'';paint()})));
+  save();msg.textContent=c.answer?c.yes:'';paint();showReview('opening')})));
  back();
  const link=el('a','Read it on Sefaria');link.href='https://www.sefaria.org/Genesis.25.19-28';link.target='_blank';link.rel='noopener';
  box.append(row,msg,nav,link);paint()}
 
-function showSeal(){const n=state.note;$('seal').textContent=n?'Sealed':'Seal it';done($('seal'),!!n);$('note').disabled=!!n;
+function showSeal(){const n=state.note;$('editNote').hidden=!n;$('seal').textContent=n?'Sealed':'Seal it';done($('seal'),!!n);$('note').disabled=!!n;
  $('noteMsg').textContent=n?'Sealed on '+n.date+'.':''}
 
 function render(){
@@ -197,10 +241,11 @@ function render(){
  document.querySelectorAll('#words button,#meanings button').forEach(b=>done(b,got.has(b.dataset.m)));
  $('wordMsg').textContent=state.wordsDone?'You found all six!':'';
  press($('views'),null);$('viewText').textContent='';
+ if(state.stone!==undefined)state.kept=state.stone;
  seen=new Set(state.seen||[]);$('stone').value=state.stone??50;
  $('note').value='';showSeal();
  [...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));
- unlock();showFamily();showPath();if(location.hash)route()}
+ unlock();showPath();showRole();showReviews();if(location.hash)route()}
 render();route();
 
 // Sign-in and sync. If Firebase can't load, the game still works on this device.
@@ -227,7 +272,7 @@ try{
    if(!snap.exists()){save();try{localStorage.removeItem(KEY)}catch(e){}}
    $('who').textContent='Signed in as '+(u.displayName||u.email)+'.';
    share();render();
-   stopStones=F.onSnapshot(F.collection(db,'shared'),q=>{stones=q.docs.map(d=>({uid:d.id,...d.data()}));showFamily();showPath()});
+   stopStones=F.onSnapshot(F.collection(db,'shared'),q=>{stones=q.docs.map(d=>({uid:d.id,...d.data()}));showPath();showReviews()});
   }catch(e){
    blocked=e.code==='permission-denied'?'That Google account is not on the family list.':'Could not reach the family database. Try again.';
    B.signOut(auth)}
