@@ -32,13 +32,14 @@ button:disabled:not(.done){opacity:.5}
 #path small{margin-top:2px;background:#fffaf0cc;border-radius:8px;padding:0 6px;font-size:.72em}
 #path button:disabled,#path button:disabled:not(.done){opacity:1;cursor:default}
 #path button:disabled .dot{border-color:#a8957c;color:#8d7a62;background:#efe3cc;border-style:dashed}
-#path li.done .dot{background:#2f6b3a;border-color:#fff;color:#fff}
+#path li.done{--l:#86ab8b;--r:#86ab8b}
+#path li.done.d{--l:#2f6b3a}
+#path li.done.h{--r:#2f6b3a}
+#path li.done .dot{background:linear-gradient(90deg,var(--l) 50%,var(--r) 50%);border-color:#fff;color:#fff}
 #path li.done .dot::after{content:"\2713";position:absolute;right:-6px;top:-6px;background:#fff;color:#2f6b3a;border-radius:50%;width:22px;height:22px;font:bold 15px/22px system-ui}
 #path li.now .dot{animation:glow 1.8s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 11px #f7c65a99;transform:scale(1.06)}}
 @media (prefers-reduced-motion:reduce){#path li.now .dot{animation:none;box-shadow:0 0 0 7px #f7c65a}}
-#hats button:nth-child(1)::before{content:"⛺ "}
-#hats button:nth-child(2)::before{content:"🏹 "}
 .icon{font-size:2.6em;margin:0}
 #path li:nth-child(1){left:25.0%;top:16.95%}
 #path li:nth-child(2){left:73.0%;top:31.36%}
@@ -59,3 +60,5 @@ button:disabled:not(.done){opacity:.5}
 #path li:nth-child(6){left:91.0%;top:66.67%}
 }
 @media (min-width:900px){h1{margin:0}#map>p,#account{margin-top:4px;margin-bottom:4px}}
+#pick,#opening,#stew{max-width:640px;margin-left:auto;margin-right:auto}
+#task h2{font-size:1.1em}

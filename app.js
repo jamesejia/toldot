@@ -9,7 +9,6 @@ const save=()=>{let ok=true;try{localStorage.setItem(key(),JSON.stringify(state)
 const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
 const press=(box,label)=>[...box.children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===label));
 function choose(box,labels,onPick){labels.forEach(l=>{const b=button(l,()=>{press(box,l);onPick(l)});b.setAttribute('aria-pressed',false);box.append(b)})}
-choose($('hats'),['Tent','Hunter'],h=>{state.hat=h;save()});
 
 
 const words=[['נָזִיד','nazid','stew'],['אָדֹם','adom','red'],['עָיֵף','ayef','exhausted'],['בְּכֹרָה','bekhorah','birthright'],['לֶחֶם','lechem','bread'],['עֲדָשִׁים','adashim','lentils']];
@@ -34,7 +33,9 @@ let seen=new Set();
 function unlock(){
  $('s2').classList.toggle('locked',!state.wordsDone);
  const all=state.wordsDone&&seen.size===Object.keys(views).length;
- $('s3').classList.toggle('locked',!all);$('s4').classList.toggle('locked',!all);
+ $('hatstep').classList.toggle('locked',!all);
+ const tried=!!state.worn?.stew?.length||state.stone!==undefined||!!state.note;
+ $('s3').classList.toggle('locked',!(all&&tried));$('s4').classList.toggle('locked',!(all&&tried));
  $('seenMsg').textContent=seen.size+' of 4 visited.'}
 choose($('views'),Object.keys(views),v=>{$('viewText').textContent=views[v];seen.add(v);[...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));state.seen=[...seen];save();unlock()});
 
@@ -71,10 +72,11 @@ const at=done=>(stops.find(s=>!done.includes(s.id))||stops.at(-1)).id;
 function showPath(){
  $('path').replaceChildren(...stops.map((s,i)=>{
   const li=document.createElement('li'),done=!!s.done?.();li.className=done?'done':isOpen(i)?'now':'';
+  const worn=state.worn?.[s.id]||[];if(worn.includes('Dweller'))li.classList.add('d');if(worn.includes('Hunter'))li.classList.add('h');
   const b=document.createElement('button');b.onclick=()=>{location.hash=s.id};b.disabled=!isOpen(i);
   const dot=el('span','','dot');dot.innerHTML='<svg viewBox="0 0 24 24">'+icons[s.id]+'</svg>';dot.setAttribute('aria-hidden','true');
   const note=el('small',s.ref+(!s.done?' · coming soon':isOpen(i)?'':' · locked'));
-  b.append(dot,el('span',s.title,'name'),note);if(done)b.setAttribute('aria-label',s.title+', done');li.append(b);
+  b.append(dot,el('span',s.title,'name'),note);if(done)b.setAttribute('aria-label',s.title+', done'+(worn.length?' as '+worn.join(' and '):''));li.append(b);
   const here=stones.filter(p=>user&&p.uid!==user.uid&&at(p.done||[])===s.id).map(p=>p.name);
   if(user&&at(doneIds())===s.id)here.unshift('You');
   here.forEach(n=>{const c=document.createElement('span');c.className='who';c.textContent=n+' · here';li.append(c)});
@@ -84,15 +86,65 @@ function share(){if(!user)return;const d={name:(user.displayName||'Player').spli
  cloud.saveStone(user.uid,d).catch(()=>{$('who').textContent='Could not share your progress.'})}
 function route(){
  const id=location.hash.slice(1),i=stops.findIndex(s=>s.id===id);
- const view=(id==='opening'||id==='stew')&&isOpen(i)?id:'map';
- ['map','opening','stew'].forEach(v=>$(v).hidden=v!==view);
+ const stop=(id==='opening'||id==='stew')&&isOpen(i)?id:'';
+ const view=!stop?'map':state.hats?.[stop]?stop:'pick';
+ ['map','pick','opening','stew'].forEach(v=>$(v).hidden=v!==view);
+ if(view==='pick')$('pickTitle').textContent=stops[i].title;
  if(view==='opening'){scene=0;showScene()}
+ if(view==='stew')showTask();
  if(view==='map')showPath();
  scrollTo(0,0)}
+function wear(hat){const id=location.hash.slice(1);state.hats={...state.hats,[id]:hat};save();route()}
+$('wearDweller').onclick=()=>wear('Dweller');$('wearHunter').onclick=()=>wear('Hunter');
 addEventListener('hashchange',route);
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{location.hash=''});
 
-// The opening: five short scenes.
+// The hat step: the one part of a stop that differs for Dweller and Hunter.
+const tasks={
+ opening:{
+  Dweller:{title:'Dweller: look closely',he:'וְרַב יַעֲבֹד צָעִיר',
+   intro:'Three words end the prophecy: ve-rav ya’avod tsa’ir. Hebrew often marks who receives an action with a small word, et. It is missing here.',
+   qs:[{q:'Read it both ways. Tap each.',options:['The older will serve the younger','The older, the younger will serve'],all:true}]},
+  Hunter:{title:'Hunter: make the call',intro:'You are tracking the twins. Who does each clue point to?',
+   qs:[{q:'Covered all over, like a hairy cloak',options:['Esau','Yaakov'],answer:'Esau'},
+    {q:'Holding on from behind',options:['Esau','Yaakov'],answer:'Yaakov'},
+    {q:'At home among the tents',options:['Esau','Yaakov'],answer:'Yaakov'}]}},
+ stew:{
+  Dweller:{title:'Dweller: look closely',he:'הָאָדֹם הָאָדֹם',
+   intro:'Esau asks for ha’adom ha’adom, "that red, red stuff." The verse says this is why he was called Edom (25:30).',
+   qs:[{q:'How many times does he say "red"?',options:['1','2','3'],answer:'2'},
+    {q:'Where has red appeared before?',options:['At Isaac’s wedding','At Esau’s birth','In Rebecca’s question'],answer:'At Esau’s birth'},
+    {q:'A midrash that Rashi cites says Jacob was cooking lentils as a mourner’s meal, because Abraham had died that day. Does that change the scene for you?',options:['Yes','A little','No']}]},
+  Hunter:{title:'Hunter: make the call',intro:'You are back from the field, worn out. The pot smells good, and your brother wants your birthright first.',
+   qs:[{q:'What do you do? There is no right answer.',options:['Trade now','Haggle','Cook my own']},
+    {q:'Later you have eaten and rested. Would you choose the same?',options:['Same choice','I would change it']}]}}};
+const other=hat=>hat==='Dweller'?'Hunter':'Dweller';
+function renderTask(box,id,onChange){
+ const hat=state.hats?.[id];if(!hat)return false;
+ const t=tasks[id][hat],got=state.task?.[id]?.[hat]||{};
+ const chosen=i=>[].concat(got[i]??[]);
+ const answered=(q,i)=>q.all?q.options.every(o=>chosen(i).includes(o)):q.answer?chosen(i).includes(q.answer):chosen(i).length>0;
+ const ready=t.qs.every(answered);
+ box.replaceChildren(el('h2',t.title));
+ if(t.he){const p=el('p',t.he,'he');p.lang='he';p.dir='rtl';box.append(p)}
+ box.append(el('p',t.intro));
+ t.qs.forEach((q,i)=>{
+  const row=el('div'),msg=el('p');msg.setAttribute('role','status');
+  q.options.forEach(o=>{const b=button(o,()=>{
+    if(q.answer&&answered(q,i))return;
+    if(q.answer&&o!==q.answer){msg.textContent='Not that one. Look again.';return}
+    got[i]=q.all?[...new Set([...chosen(i),o])]:o;
+    state.task={...state.task,[id]:{...state.task?.[id],[hat]:got}};
+    if(t.qs.every(answered)){const worn=new Set(state.worn?.[id]||[]);worn.add(hat);state.worn={...state.worn,[id]:[...worn]}}
+    save();renderTask(box,id,onChange);onChange()});
+   const on=chosen(i).includes(o);b.classList.toggle('done',on&&(!q.answer||o===q.answer));b.setAttribute('aria-pressed',on&&!q.answer);row.append(b)});
+  box.append(el('p',q.q),row,msg)});
+ if(ready){box.append(el('p','Now tell the others what you found, before anyone places a stone.'));
+  if(!state.worn?.[id]?.includes(other(hat)))box.append(button('Try the '+other(hat)+' hat too',()=>{state.hats={...state.hats,[id]:other(hat)};save();renderTask(box,id,onChange);onChange()}))}
+ return ready}
+const showTask=()=>renderTask($('task'),'stew',()=>{unlock();showPath()});
+
+// The opening: six short scenes.
 let scene=0;
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 const scenes=[
@@ -103,34 +155,37 @@ const scenes=[
   text:['The children struggle inside her. Rebecca says, "If so, why am I like this?" and goes to seek God.'],
   ask:'What do you think she is asking? These are our ideas, and none is the right one.',options:['Why is this so hard?','Is this what I prayed for?','What will these children become?']},
  {title:'The prophecy',icon:'📜',key:'prophecy',he:'וְרַב יַעֲבֹד צָעִיר',
-  text:['She is told: two nations are in your womb. Then come three Hebrew words, ve-rav ya’avod tsa’ir. Hebrew often marks who receives an action with a small word, et. It is missing here.'],
-  ask:'Read it both ways. Tap each.',options:['The older will serve the younger','The older, the younger will serve'],all:true},
+  text:['She is told: two nations are in your womb. Then come three Hebrew words, ve-rav ya’avod tsa’ir. Who serves whom? Keep the question in mind.'],
+  },
  {title:'The birth',icon:'👣',key:'birth',
   text:['The first comes out red, like a hairy cloak. They name him Esau. His brother follows, his hand holding Esau’s heel (akev). They name him Yaakov, Jacob.'],
   ask:'Whose name plays on the word for heel?',options:['Esau','Yaakov'],answer:'Yaakov',yes:'Yes: akev, Yaakov.',no:'Listen to the sounds: akev…'},
  {title:'Two paths',icon:'⛺',key:'path',
   text:['The boys grow up. Esau becomes a skilled hunter, a man of the field. Jacob is a quiet (tam) man who stays in tents. Isaac loves Esau. Rebecca loves Jacob.'],
-  ask:'Pick a hat for today. It is a way of looking, not who you are. Swap whenever you like.',options:['Tent','Hunter']}];
+  },
+ {task:true}];
 function showScene(){
  const c=scenes[scene],box=$('scene'),picks=state.open||{};
- $('step').textContent=(scene+1)+' of '+scenes.length;
- box.replaceChildren(el('p',c.icon,'icon'),el('h2',c.title));
- if(c.he){const h=el('p',c.he,'he');h.lang='he';h.dir='rtl';box.append(h)}
- c.text.forEach(t=>box.append(el('p',t)));box.append(el('p',c.ask));
- const row=el('div'),msg=el('p');msg.setAttribute('role','status');
+ $('step').textContent=(scene+1)+' of '+scenes.length+' · '+state.hats?.opening+' hat';
  const nav=el('p'),next=button(scene===scenes.length-1?'Set out':'Next',()=>{
   if(scene<scenes.length-1){scene++;showScene();scrollTo(0,0)}else{state.openDone=true;save();location.hash=''}});
+ const back=()=>{if(scene)nav.append(button('Back',()=>{scene--;showScene()}));nav.append(next)};
+ if(c.task){const part=el('div');box.replaceChildren(part,nav);
+  const check=()=>{next.disabled=!state.worn?.opening?.includes(state.hats.opening);$('step').textContent=scenes.length+' of '+scenes.length+' · '+state.hats.opening+' hat'};
+  renderTask(part,'opening',check);check();back();return}
+ box.replaceChildren(el('p',c.icon,'icon'),el('h2',c.title));
+ if(c.he){const h=el('p',c.he,'he');h.lang='he';h.dir='rtl';box.append(h)}
+ c.text.forEach(t=>box.append(el('p',t)));if(c.ask)box.append(el('p',c.ask));
+ const row=el('div'),msg=el('p');msg.setAttribute('role','status');
  const chosen=()=>[].concat(picks[c.key]||[]);
- const ready=()=>c.all?c.options.every(o=>chosen().includes(o)):c.answer?chosen().includes(c.answer):chosen().length>0;
+ const ready=()=>!c.options?true:c.all?c.options.every(o=>chosen().includes(o)):c.answer?chosen().includes(c.answer):chosen().length>0;
  const paint=()=>{[...row.children].forEach(b=>{const on=chosen().includes(b.textContent);b.classList.toggle('done',on&&(!c.answer||b.textContent===c.answer));b.setAttribute('aria-pressed',on&&!c.answer)});next.disabled=!ready()};
- c.options.forEach(o=>row.append(button(o,()=>{
+ (c.options||[]).forEach(o=>row.append(button(o,()=>{
   if(c.answer&&ready())return;
   if(c.answer&&o!==c.answer){msg.textContent=c.no;return}
   picks[c.key]=c.all?[...new Set([...chosen(),o])]:o;state.open=picks;
-  if(c.key==='path'){state.hat=o;press($('hats'),o)}
   save();msg.textContent=c.answer?c.yes:'';paint()})));
- if(scene)nav.append(button('Back',()=>{scene--;showScene()}));
- nav.append(next);
+ back();
  const link=el('a','Read it on Sefaria');link.href='https://www.sefaria.org/Genesis.25.19-28';link.target='_blank';link.rel='noopener';
  box.append(row,msg,nav,link);paint()}
 
@@ -141,12 +196,12 @@ function render(){
  picked=null;const got=matched();
  document.querySelectorAll('#words button,#meanings button').forEach(b=>done(b,got.has(b.dataset.m)));
  $('wordMsg').textContent=state.wordsDone?'You found all six!':'';
- press($('hats'),state.hat);press($('views'),null);$('viewText').textContent='';
+ press($('views'),null);$('viewText').textContent='';
  seen=new Set(state.seen||[]);$('stone').value=state.stone??50;
  $('note').value='';showSeal();
  [...$('views').children].forEach(c=>c.classList.toggle('done',seen.has(c.textContent)));
- unlock();showFamily();showPath();if(!$('opening').hidden)showScene()}
-route();render();
+ unlock();showFamily();showPath();if(location.hash)route()}
+render();route();
 
 // Sign-in and sync. If Firebase can't load, the game still works on this device.
 try{

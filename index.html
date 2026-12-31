@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toldot: Between Tent and Field</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main>
@@ -13,7 +13,6 @@
 
 <div id="map">
 <p>Between Tent and Field: one family, one path through the story. <small>(This journey is our own framing, not a traditional reading.)</small></p>
-<p>Today's hat: <span id="hats"></span></p>
 <div class="scenery">
 <svg class="land tall" viewBox="0 0 400 1180" aria-hidden="true">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fc4d8"/><stop offset="1" stop-color="#f6dfb8"/></linearGradient></defs>
@@ -213,6 +212,14 @@
 </div>
 </div>
 
+<div id="pick" hidden>
+<p><button class="back">← The path</button></p>
+<section><h2 id="pickTitle"></h2>
+<p>Choose your hat for this stop. You keep it until you finish. It is a way of looking, not who you are.</p>
+<button id="wearDweller">⛺ Dweller: look closely</button>
+<button id="wearHunter">🏹 Hunter: make the call</button></section>
+</div>
+
 <div id="opening" hidden>
 <p><button class="back">← The path</button> <span id="step"></span></p>
 <section id="scene"></section>
@@ -228,11 +235,13 @@
 <p>Esau comes in from the field, exhausted, while Jacob is cooking. He asks for some of the red stew. Jacob asks for his birthright in exchange. Esau swears it over, eats bread and lentil stew, and leaves.</p>
 <p>Try all four views. <span id="seenMsg" role="status"></span></p><div id="views"></div><p id="viewText"></p></section>
 
-<section id="s3" class="locked"><h2>🪨 3. Place your stone</h2><p class="lock">Visit all four views to unlock.</p><p>Was the trade fair? There is no right answer.</p>
+<section id="hatstep" class="locked"><h2>🎩 3. Your hat's step</h2><p class="lock">Visit all four views to unlock.</p><div id="task"></div></section>
+
+<section id="s3" class="locked"><h2>🪨 4. Place your stone</h2><p class="lock">Finish your hat's step to unlock.</p><p>Was the trade fair? There is no right answer.</p>
 <input type="range" id="stone" min="0" max="100" value="50" aria-label="From unfair to fair">
 <div class="poles"><span>Jacob took advantage</span><span>Esau chose freely</span></div><p id="family"></p></section>
 
-<section id="s4" class="locked"><h2>✉️ 4. Seal a thought</h2><p class="lock">Visit all four views to unlock.</p>
+<section id="s4" class="locked"><h2>✉️ 5. Seal a thought</h2><p class="lock">Finish your hat's step to unlock.</p>
 <p>In Torah law, a firstborn son receives a double share of his father's estate (<a href="https://www.sefaria.org/Deuteronomy.21.17" target="_blank" rel="noopener">Deuteronomy 21:17</a>). Today many families divide things equally among all their children. Yet Genesis often lets a younger child carry the story forward.</p>
 <p><strong>What if nobody can say who came first?</strong> Jewish law generally gives no double share when it was never known which son is the firstborn (<a href="https://www.sefaria.org/Bava_Batra.127a" target="_blank" rel="noopener">Bava Batra 127a</a>). And "first" can be a puzzle: <a href="https://www.sefaria.org/Rashi_on_Genesis.25.26" target="_blank" rel="noopener">Rashi</a> cites a midrash that Jacob was conceived first, though Esau was born first.</p>
 <p>Should being first earn anything? What is fair when children share a beginning?</p>
@@ -240,6 +249,6 @@
 <textarea id="note" rows="3"></textarea><button id="seal">Seal it</button><p id="noteMsg" role="status"></p></section>
 </div>
 </main>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
